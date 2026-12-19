@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>History Analytics | Neural Keyword Engine</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #050811;
+            --card: rgba(11, 17, 30, 0.82);
+            --border: rgba(56, 189, 248, 0.2);
+            --cyan: #38bdf8;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            padding: 38px 24px;
+            position: relative;
+            overflow-x: hidden;
+        }
+        #particle-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .container {
+            position: relative;
+            z-index: 2;
+            max-width: 1060px;
+            margin: 0 auto;
+        }
+
+        .header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            margin-bottom: 24px;
+        }
+
+        h1 {
+            font-size: clamp(1.6rem, 3vw, 2rem);
+            font-weight: 800;
+            background: linear-gradient(180deg, #fff 30%, #7dd3fc 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .back-btn {
+            background: linear-gradient(135deg, #0ea5e9, #2563eb);
+            color: #fff;
+            text-decoration: none;
+            padding: 10px 24px;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 0.88rem;
+            box-shadow: 0 8px 22px rgba(14, 165, 233, 0.4);
+            transition: 0.25s;
+        }
+        .back-btn:hover { transform: translateY(-2px); }
+
+        /* Overview Stats */
+        .overview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 14px;
+            margin-bottom: 22px;
+        }
+        .ov-box {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 18px;
+            text-align: center;
+            backdrop-filter: blur(14px);
+            animation: fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+        }
+        .ov-box .num {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.65rem;
+            font-weight: 800;
+            color: var(--cyan);
+        }
+        .ov-box .lbl {
+            font-size: 0.72rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-top: 4px;
+        }
+
+        /* Live Search Box */
+        .search-wrap {
+            margin-bottom: 18px;
+        }
+        .search-input {
+            width: 100%;
+            background: rgba(6, 10, 20, 0.72);
+            border: 1px solid rgba(56, 189, 248, 0.22);
+            border-radius: 12px;
+            padding: 12px 16px;
+            color: #fff;
+            font-size: 0.92rem;
+            outline: none;
+            transition: 0.2s;
+        }
+        .search-input:focus {
+            border-color: var(--cyan);
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+        }
+
+        /* History Items */
+        .item {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 22px 26px;
+            margin-bottom: 16px;
+            backdrop-filter: blur(16px);
+            animation: fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+            transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+        .item:hover {
+            transform: translateY(-3px);
+            border-color: rgba(56, 189, 248, 0.45);
+            box-shadow: 0 16px 40px -10px rgba(14, 165, 233, 0.25);
+        }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .item-top {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 0.85rem;
+            color: var(--muted);
+            margin-bottom: 10px;
+        }
+
+        .item-source {
+            color: #e2e8f0;
+            font-weight: 600;
+        }
+
+        .kws {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 10px 0 12px 0;
+        }
+        .kw {
+            background: rgba(14, 165, 233, 0.16);
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            padding: 5px 12px;
+            border-radius: 10px;
+            font-size: 0.84rem;
+            color: #e0f2fe;
+            font-weight: 600;
+        }
+
+        .item-bottom {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .preview {
+            font-size: 0.86rem;
+            color: #94a3b8;
+            line-height: 1.6;
+            direction: rtl;
+            text-align: right;
+            max-height: 54px;
+            overflow: hidden;
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .spark-canvas {
+            width: 140px;
+            height: 42px;
+            flex-shrink: 0;
+        }
+
+        .empty {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 32px;
+            text-align: center;
+            color: var(--muted);
+        }
+    </style>
+</head>
+<body>
+    <canvas id="particle-canvas"></canvas>
+
+    <div class="container">
+        <div class="header">
+            <h1>Extraction History</h1>
+            <a href="{% url 'index' %}" class="back-btn">← Back to Extractor</a>
+        </div>
+
+        {% if items %}
+        <!-- Overview Counters -->
+        <div class="overview-grid">
+            <div class="ov-box">
+                <div class="num" id="ov-total">0</div>
+                <div class="lbl">Total Extractions</div>
+            </div>
+            <div class="ov-box">
+                <div class="num" id="ov-keywords">0</div>
+                <div class="lbl">Total Keywords</div>
+            </div>
+            <div class="ov-box">
+                <div class="num" id="ov-avg">0%</div>
+                <div class="lbl">Average Confidence</div>
+            </div>
+        </div>
+
+        <!-- Live Filter -->
+        <div class="search-wrap">
+            <input type="text" id="filterInput" class="search-input" placeholder="Live filter by keyword or source...">
+        </div>
+
+        <!-- Items -->
+        <div id="itemsContainer">
+            {% for item in items %}
+            <div class="item" data-search="{{ item.original_filename }} {% for w, s in item.keywords_json %}{{ w }} {% endfor %}" style="animation-delay: {{ forloop.counter0 }}0ms;">
+                <div class="item-top">
+                    <span class="item-source">Source: {{ item.original_filename|default:"Pasted Text" }}</span>
+                    <span>{{ item.created_at|date:"Y-m-d H:i" }} · Top N: {{ item.top_n }} · Th: {{ item.threshold }}</span>
+                </div>
+
+                <div class="kws">
+                    {% for word, score in item.keywords_json %}
+                    <span class="kw">{{ word }} ({{ score }}%)</span>
+                    {% endfor %}
+                </div>
+
+                <div class="item-bottom">
+                    <div class="preview">{{ item.input_text|truncatechars:220 }}</div>
+                    <canvas class="spark-canvas" data-scores="{% for w, s in item.keywords_json %}{{ s }},{% endfor %}"></canvas>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty">No extraction history yet. Start by extracting a keyword set.</div>
+        {% endif %}
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. Particle Background (same interactive style)
+        // ==========================================
+        const canvas = document.getElementById('particle-canvas');
+        const ctx = canvas.getContext('2d');
+        let w, h, pts = [];
+        const mouse = { x: null, y: null, radius: 150 };
+
+        window.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+        window.addEventListener('mouseleave', () => { mouse.x = null; mouse.y = null; });
+
+        function resize() { w = canvas.width = innerWidth; h = canvas.height = innerHeight; }
+        window.addEventListener('resize', resize); resize();
+
+        for (let i = 0; i < 75; i++) {
+            pts.push({
+                x: Math.random() * w,
+                y: Math.random() * h,
+                vx: (Math.random() - 0.5) * 0.55,
+                vy: (Math.random() - 0.5) * 0.55,
+                r: Math.random() * 1.6 + 1
+            });
+        }
+
+        function bgLoop() {
+            ctx.clearRect(0, 0, w, h);
+            for (let i = 0; i < pts.length; i++) {
+                const p = pts[i];
+                if (mouse.x !== null) {
+                    const dx = p.x - mouse.x, dy = p.y - mouse.y;
+                    const d = Math.hypot(dx, dy);
+                    if (d < mouse.radius) {
+                        const f = (mouse.radius - d) / mouse.radius;
+                        p.x += (dx / (d || 1)) * f * 2;
+                        p.y += (dy / (d || 1)) * f * 2;
+                    }
+                }
+                p.x += p.vx; p.y += p.vy;
+                if (p.x < 0 || p.x > w) p.vx *= -1;
+                if (p.y < 0 || p.y > h) p.vy *= -1;
+
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(125,211,252,0.6)';
+                ctx.fill();
+
+                for (let j = i + 1; j < pts.length; j++) {
+                    const q = pts[j];
+                    const d = Math.hypot(p.x - q.x, p.y - q.y);
+                    if (d < 130) {
+                        ctx.beginPath();
+                        ctx.moveTo(p.x, p.y);
+                        ctx.lineTo(q.x, q.y);
+                        ctx.strokeStyle = `rgba(56,189,248,${(1 - d / 130) * 0.3})`;
+                        ctx.lineWidth = 0.7;
+                        ctx.stroke();
+                    }
+                }
+            }
+            requestAnimationFrame(bgLoop);
+        }
+        bgLoop();
+
+        // ==========================================
+        // 2. Animated Counters
+        // ==========================================
+        function animateCounter(el, target, suffix = '') {
+            let cur = 0;
+            const step = target / 36;
+            const timer = setInterval(() => {
+                cur += step;
+                if (cur >= target) {
+                    cur = target;
+                    clearInterval(timer);
+                }
+                el.textContent = (Number.isInteger(target) ? Math.round(cur) : cur.toFixed(1)) + suffix;
+            }, 22);
+        }
+
+        const items = document.querySelectorAll('.item');
+        let totalKws = 0, totalScore = 0, totalCount = 0;
+
+        document.querySelectorAll('.spark-canvas').forEach(c => {
+            const arr = (c.dataset.scores || '').split(',').filter(x => x).map(Number);
+            if (arr.length > 0) {
+                totalKws += arr.length;
+                totalScore += arr.reduce((a, b) => a + b, 0);
+                totalCount += arr.length;
+            }
+        });
+
+        if (document.getElementById('ov-total')) {
+            animateCounter(document.getElementById('ov-total'), items.length);
+            animateCounter(document.getElementById('ov-keywords'), totalKws);
+            const avgConf = totalCount ? totalScore / totalCount : 0;
+            animateCounter(document.getElementById('ov-avg'), avgConf, '%');
+        }
+
+        // ==========================================
+        // 3. Sparkline for Each History Item
+        // ==========================================
+        document.querySelectorAll('.spark-canvas').forEach(canvasEl => {
+            const scores = (canvasEl.dataset.scores || '').split(',').filter(x => x).map(Number);
+            if (scores.length < 2) return;
+
+            const sctx = canvasEl.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvasEl.getBoundingClientRect();
+            canvasEl.width = rect.width * dpr;
+            canvasEl.height = rect.height * dpr;
+            sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const W = rect.width, H = rect.height;
+            const pad = 5;
+            const maxVal = Math.max(...scores, 100);
+
+            sctx.clearRect(0, 0, W, H);
+
+            // Gradient fill
+            const grad = sctx.createLinearGradient(0, 0, 0, H);
+            grad.addColorStop(0, 'rgba(56,189,248,0.4)');
+            grad.addColorStop(1, 'rgba(56,189,248,0.0)');
+
+            sctx.beginPath();
+            scores.forEach((s, i) => {
+                const x = pad + (i / (scores.length - 1)) * (W - 2 * pad);
+                const y = H - pad - (s / maxVal) * (H - 2 * pad);
+                if (i === 0) sctx.moveTo(x, y);
+                else sctx.lineTo(x, y);
+            });
+
+            // Stroke line
+            sctx.strokeStyle = '#38bdf8';
+            sctx.lineWidth = 2;
+            sctx.stroke();
+
+            // Fill under curve
+            sctx.lineTo(W - pad, H - pad);
+            sctx.lineTo(pad, H - pad);
+            sctx.closePath();
+            sctx.fillStyle = grad;
+            sctx.fill();
+        });
+
+        // ==========================================
+        // 4. Live Filter
+        // ==========================================
+        const filterInput = document.getElementById('filterInput');
+        if (filterInput) {
+            filterInput.addEventListener('input', () => {
+                const q = filterInput.value.trim().toLowerCase();
+                items.forEach(it => {
+                    const txt = (it.dataset.search || '').toLowerCase();
+                    it.style.display = txt.includes(q) ? '' : 'none';
+                });
+            });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign In | Neural Keyword Engine</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #050811;
+            --card: rgba(11, 18, 32, 0.82);
+            --border: rgba(56, 189, 248, 0.22);
+            --cyan: #38bdf8;
+            --blue: #0ea5e9;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow: hidden;
+            position: relative;
+        }
+        #particle-canvas {
+            position: fixed; inset: 0; z-index: 0; pointer-events: none;
+        }
+        .card {
+            position: relative; z-index: 2;
+            width: 100%; max-width: 440px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 38px 34px;
+            backdrop-filter: blur(18px);
+            box-shadow: 0 25px 60px -15px rgba(0,0,0,0.85), 0 0 40px rgba(14,165,233,0.08);
+            animation: pop 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes pop {
+            from { opacity: 0; transform: translateY(20px) scale(0.97); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .badge {
+            display: inline-block;
+            background: rgba(29,155,240,0.12);
+            border: 1px solid rgba(56,189,248,0.35);
+            color: var(--cyan);
+            font-size: 11px; font-weight: 700; letter-spacing: 0.12em;
+            padding: 5px 14px; border-radius: 999px; margin-bottom: 14px;
+        }
+        h1 {
+            font-size: 1.7rem; font-weight: 800; margin-bottom: 8px;
+            background: linear-gradient(180deg, #fff 30%, #7dd3fc 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        p.sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 22px; }
+        .field { margin-bottom: 16px; }
+        label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; }
+        input {
+            width: 100%; padding: 12px 14px;
+            background: rgba(6,10,20,0.75);
+            border: 1px solid rgba(56,189,248,0.22);
+            border-radius: 10px; color: #fff; font-size: 0.95rem; outline: none;
+            transition: 0.2s;
+        }
+        input:focus {
+            border-color: var(--cyan);
+            box-shadow: 0 0 0 3px rgba(56,189,248,0.15);
+        }
+        .btn {
+            width: 100%;
+            background: linear-gradient(135deg, #0ea5e9, #2563eb);
+            color: #fff; border: none; padding: 13px;
+            border-radius: 999px; font-weight: 700; font-size: 0.98rem;
+            cursor: pointer; margin-top: 8px;
+            box-shadow: 0 8px 24px rgba(14,165,233,0.45);
+            transition: 0.25s;
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(14,165,233,0.65); }
+        .switch { text-align: center; margin-top: 18px; font-size: 0.88rem; color: var(--muted); }
+        .switch a { color: var(--cyan); text-decoration: none; font-weight: 600; }
+        .error { color: #fca5a5; font-size: 0.85rem; margin-top: 6px; }
+    </style>
+</head>
+<body>
+    <canvas id="particle-canvas"></canvas>
+    <div class="card">
+        <span class="badge">SECURE AUTHENTICATION</span>
+        <h1>Welcome Back</h1>
+        <p class="sub">Sign in to access the ParsBERT keyword extraction engine.</p>
+        <form method="post">
+            {% csrf_token %}
+            <div class="field">
+                <label>Username</label>
+                {{ form.username }}
+                {% if form.username.errors %}<div class="error">{{ form.username.errors }}</div>{% endif %}
+            </div>
+            <div class="field">
+                <label>Password</label>
+                {{ form.password }}
+                {% if form.password.errors %}<div class="error">{{ form.password.errors }}</div>{% endif %}
+            </div>
+            <button type="submit" class="btn">Sign In</button>
+        </form>
+        <div class="switch">
+            Don't have an account? <a href="{% url 'register' %}">Create one</a>
+        </div>
+    </div>
+    <script>
+        const canvas = document.getElementById('particle-canvas');
+        const ctx = canvas.getContext('2d');
+        let w, h, pts = [];
+        function resize() { w = canvas.width = innerWidth; h = canvas.height = innerHeight; }
+        addEventListener('resize', resize); resize();
+        for (let i = 0; i < 65; i++) {
+            pts.push({ x: Math.random()*w, y: Math.random()*h, vx: (Math.random()-0.5)*0.5, vy: (Math.random()-0.5)*0.5, r: Math.random()*1.6+1 });
+        }
+        function loop() {
+            ctx.clearRect(0,0,w,h);
+            for (let i=0; i<pts.length; i++) {
+                const p = pts[i];
+                p.x += p.vx; p.y += p.vy;
+                if (p.x<0||p.x>w) p.vx*=-1;
+                if (p.y<0||p.y>h) p.vy*=-1;
+                ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+                ctx.fillStyle = 'rgba(125,211,252,0.65)'; ctx.fill();
+                for (let j=i+1; j<pts.length; j++) {
+                    const q = pts[j], dx = p.x-q.x, dy = p.y-q.y, d = Math.hypot(dx,dy);
+                    if (d < 135) {
+                        ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(q.x,q.y);
+                        ctx.strokeStyle = `rgba(56,189,248,${(1-d/135)*0.35})`;
+                        ctx.lineWidth = 0.8; ctx.stroke();
+                    }
+                }
+            }
+            requestAnimationFrame(loop);
+        }
+        loop();
+    </script>
+</body>
+</html>

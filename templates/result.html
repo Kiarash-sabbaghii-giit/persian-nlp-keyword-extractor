@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Extraction Analytics | Neural Keyword Engine</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #050811;
+            --card: rgba(11, 17, 30, 0.82);
+            --border: rgba(56, 189, 248, 0.2);
+            --cyan: #38bdf8;
+            --blue: #0ea5e9;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            padding: 42px 24px;
+            overflow-x: hidden;
+            position: relative;
+        }
+        #particle-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .container {
+            position: relative;
+            z-index: 2;
+            max-width: 1120px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .result-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 34px 38px;
+            backdrop-filter: blur(18px);
+            box-shadow:
+                0 25px 60px -15px rgba(0, 0, 0, 0.9),
+                0 0 40px rgba(14, 165, 233, 0.08),
+                inset 0 1px 0 rgba(255, 255, 255, 0.06);
+            animation: fadeUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+        .result-card:nth-child(1) { animation-delay: 0.05s; }
+        .result-card:nth-child(2) { animation-delay: 0.15s; }
+        .result-card:nth-child(3) { animation-delay: 0.25s; }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(26px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .badge {
+            display: inline-block;
+            background: rgba(29, 155, 240, 0.12);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            color: var(--cyan);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            padding: 5px 16px;
+            border-radius: 999px;
+            margin-bottom: 12px;
+        }
+
+        h1 {
+            font-size: clamp(1.7rem, 3vw, 2.1rem);
+            font-weight: 800;
+            margin-bottom: 8px;
+            background: linear-gradient(180deg, #fff 30%, #7dd3fc 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .meta {
+            color: var(--muted);
+            font-size: 0.9rem;
+            margin-bottom: 22px;
+        }
+
+        /* Stats Row */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 14px;
+            margin-bottom: 26px;
+        }
+        .stat-box {
+            background: rgba(6, 10, 20, 0.65);
+            border: 1px solid rgba(56, 189, 248, 0.16);
+            border-radius: 14px;
+            padding: 16px;
+            text-align: center;
+        }
+        .stat-box .num {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: var(--cyan);
+        }
+        .stat-box .lbl {
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--muted);
+            margin-top: 4px;
+        }
+
+        /* Keyword Pills */
+        .cloud {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin: 12px 0 26px 0;
+        }
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: linear-gradient(135deg, rgba(14, 165, 233, 0.18), rgba(37, 99, 235, 0.22));
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            padding: 10px 18px;
+            border-radius: 14px;
+            font-size: 1rem;
+            font-weight: 700;
+            color: #e0f2fe;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            animation: pop 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+        }
+        .pill:hover {
+            transform: translateY(-3px) scale(1.04);
+            border-color: var(--cyan);
+            box-shadow: 0 10px 28px rgba(56, 189, 248, 0.35);
+        }
+        .pill .score {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            background: rgba(6, 10, 20, 0.7);
+            color: var(--cyan);
+            padding: 3px 8px;
+            border-radius: 8px;
+            border: 1px solid rgba(56, 189, 248, 0.25);
+        }
+        @keyframes pop {
+            from { opacity: 0; transform: scale(0.82) translateY(10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        /* Charts Grid */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 1.6fr 1fr;
+            gap: 20px;
+            margin-top: 10px;
+        }
+        .chart-card {
+            background: rgba(6, 10, 20, 0.55);
+            border: 1px solid rgba(56, 189, 248, 0.15);
+            border-radius: 16px;
+            padding: 18px;
+        }
+        .chart-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #cbd5e1;
+            margin-bottom: 10px;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+        #barChart { width: 100%; height: 300px; display: block; }
+        #donutChart { width: 100%; height: 300px; display: block; }
+
+        .preview {
+            background: rgba(6, 10, 20, 0.65);
+            border: 1px solid rgba(56, 189, 248, 0.16);
+            border-radius: 14px;
+            padding: 18px 20px;
+            color: #cbd5e1;
+            line-height: 1.8;
+            font-size: 0.94rem;
+            direction: rtl;
+            text-align: right;
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            margin-top: 6px;
+        }
+        .btn {
+            text-decoration: none;
+            padding: 12px 26px;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            cursor: pointer;
+            border: none;
+            transition: all 0.25s ease;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #0ea5e9, #2563eb);
+            color: #fff;
+            box-shadow: 0 8px 24px rgba(14, 165, 233, 0.4);
+        }
+        .btn-primary:hover { transform: translateY(-2px); }
+        .btn-secondary {
+            background: rgba(30, 41, 59, 0.85);
+            color: #e2e8f0;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+        }
+        .btn-secondary:hover { border-color: var(--cyan); }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 99;
+            background: rgba(14, 165, 233, 0.22);
+            border: 1px solid var(--cyan);
+            color: #e0f2fe;
+            padding: 12px 20px;
+            border-radius: 12px;
+            font-size: 0.88rem;
+            backdrop-filter: blur(12px);
+            opacity: 0;
+            transform: translateY(16px);
+            transition: 0.3s;
+        }
+        .toast.show { opacity: 1; transform: translateY(0); }
+
+        @media (max-width: 860px) {
+            .charts-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="particle-canvas"></canvas>
+
+    <div class="container">
+        <div class="result-card">
+            <span class="badge">Extraction Complete · ParsBERT Engine</span>
+            <h1>Keyword Analytics</h1>
+            <p class="meta">
+                Source: {{ original_filename }} · Top N: {{ top_n }} · Threshold: {{ threshold }}
+            </p>
+
+            {% if keywords %}
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="num" id="stat-count">0</div>
+                    <div class="lbl">Extracted Keywords</div>
+                </div>
+                <div class="stat-box">
+                    <div class="num" id="stat-avg">0%</div>
+                    <div class="lbl">Avg Confidence</div>
+                </div>
+                <div class="stat-box">
+                    <div class="num" id="stat-max">0%</div>
+                    <div class="lbl">Max Confidence</div>
+                </div>
+                <div class="stat-box">
+                    <div class="num">{{ threshold }}</div>
+                    <div class="lbl">Threshold</div>
+                </div>
+            </div>
+
+            <div class="cloud">
+                {% for word, score in keywords %}
+                <div class="pill" style="animation-delay: {{ forloop.counter0 }}0ms;" onclick="copyKeyword('{{ word }}')">
+                    <span>{{ word }}</span>
+                    <span class="score">{{ score }}%</span>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <div class="chart-title">Confidence Distribution (Bar Chart)</div>
+                    <canvas id="barChart"></canvas>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-title">Top Keywords Share (Donut)</div>
+                    <canvas id="donutChart"></canvas>
+                </div>
+            </div>
+            {% else %}
+            <p style="color: var(--muted);">No keywords exceeded the threshold. Try lowering it.</p>
+            {% endif %}
+        </div>
+
+        <div class="result-card">
+            <h2 style="font-size: 1.15rem; margin-bottom: 12px; color: #e2e8f0;">Article Preview</h2>
+            <div class="preview">{{ text_preview }}...</div>
+        </div>
+
+        <div class="actions">
+            <a href="{% url 'index' %}" class="btn btn-primary">← Extract Another</a>
+            <a href="{% url 'history' %}" class="btn btn-secondary">View History</a>
+            <button class="btn btn-secondary" onclick="downloadJSON()">Download JSON</button>
+            <button class="btn btn-secondary" onclick="copyAll()">Copy All Keywords</button>
+        </div>
+    </div>
+
+    <div class="toast" id="toast">Copied!</div>
+
+    <script>
+        // ==========================================
+        // 1. Interactive Particle Background (Mouse-aware)
+        // ==========================================
+        const canvas = document.getElementById('particle-canvas');
+        const ctx = canvas.getContext('2d');
+        let w, h, pts = [];
+        const mouse = { x: null, y: null, radius: 160 };
+
+        window.addEventListener('mousemove', e => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+        });
+        window.addEventListener('mouseleave', () => {
+            mouse.x = null; mouse.y = null;
+        });
+
+        function resize() {
+            w = canvas.width = window.innerWidth;
+            h = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        const count = Math.min(90, Math.floor((w * h) / 17000));
+        for (let i = 0; i < count; i++) {
+            pts.push({
+                x: Math.random() * w,
+                y: Math.random() * h,
+                vx: (Math.random() - 0.5) * 0.6,
+                vy: (Math.random() - 0.5) * 0.6,
+                r: Math.random() * 1.7 + 1,
+                a: Math.random() * 0.45 + 0.35
+            });
+        }
+
+        function bgLoop() {
+            ctx.clearRect(0, 0, w, h);
+            for (let i = 0; i < pts.length; i++) {
+                const p = pts[i];
+
+                // Mouse repulsion
+                if (mouse.x !== null) {
+                    const dxm = p.x - mouse.x;
+                    const dym = p.y - mouse.y;
+                    const dm = Math.hypot(dxm, dym);
+                    if (dm < mouse.radius) {
+                        const force = (mouse.radius - dm) / mouse.radius;
+                        p.x += (dxm / (dm || 1)) * force * 2.2;
+                        p.y += (dym / (dm || 1)) * force * 2.2;
+                    }
+                }
+
+                p.x += p.vx;
+                p.y += p.vy;
+                if (p.x < 0 || p.x > w) p.vx *= -1;
+                if (p.y < 0 || p.y > h) p.vy *= -1;
+
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(125,211,252,${p.a})`;
+                ctx.fill();
+
+                // Connections between particles
+                for (let j = i + 1; j < pts.length; j++) {
+                    const q = pts[j];
+                    const d = Math.hypot(p.x - q.x, p.y - q.y);
+                    if (d < 135) {
+                        ctx.beginPath();
+                        ctx.moveTo(p.x, p.y);
+                        ctx.lineTo(q.x, q.y);
+                        ctx.strokeStyle = `rgba(56,189,248,${(1 - d / 135) * 0.32})`;
+                        ctx.lineWidth = 0.75;
+                        ctx.stroke();
+                    }
+                }
+
+                // Connections to mouse
+                if (mouse.x !== null) {
+                    const dm = Math.hypot(p.x - mouse.x, p.y - mouse.y);
+                    if (dm < mouse.radius) {
+                        ctx.beginPath();
+                        ctx.moveTo(p.x, p.y);
+                        ctx.lineTo(mouse.x, mouse.y);
+                        ctx.strokeStyle = `rgba(56,189,248,${(1 - dm / mouse.radius) * 0.45})`;
+                        ctx.lineWidth = 0.9;
+                        ctx.stroke();
+                    }
+                }
+            }
+            requestAnimationFrame(bgLoop);
+        }
+        bgLoop();
+
+        // ==========================================
+        // 2. Data from Django
+        // ==========================================
+        const labels = {{ keyword_labels_json|safe }};
+        const scores = {{ keyword_scores_json|safe }};
+
+        // Animated stats counters
+        function animateNumber(el, target, suffix = '') {
+            let current = 0;
+            const steps = 36;
+            const inc = target / steps;
+            const timer = setInterval(() => {
+                current += inc;
+                if (current >= target) {
+                    current = target;
+                    clearInterval(timer);
+                }
+                el.textContent = (Number.isInteger(target) ? Math.round(current) : current.toFixed(1)) + suffix;
+            }, 22);
+        }
+
+        if (labels.length > 0) {
+            const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
+            const max = Math.max(...scores);
+            animateNumber(document.getElementById('stat-count'), labels.length);
+            animateNumber(document.getElementById('stat-avg'), avg, '%');
+            animateNumber(document.getElementById('stat-max'), max, '%');
+        }
+
+        // ==========================================
+        // 3. Horizontal Bar Chart with Animation
+        // ==========================================
+        const barCanvas = document.getElementById('barChart');
+        if (barCanvas && labels.length > 0) {
+            const bctx = barCanvas.getContext('2d');
+            let progress = 0;
+
+            function drawBarChart(p) {
+                const dpr = window.devicePixelRatio || 1;
+                const rect = barCanvas.getBoundingClientRect();
+                barCanvas.width = rect.width * dpr;
+                barCanvas.height = rect.height * dpr;
+                bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                const W = rect.width, H = rect.height;
+                bctx.clearRect(0, 0, W, H);
+
+                const padL = 130, padR = 55, padT = 12, padB = 12;
+                const rowGap = 6;
+                const barH = Math.min(24, (H - padT - padB) / labels.length - rowGap);
+                const maxScore = Math.max(...scores, 100);
+
+                labels.forEach((label, i) => {
+                    const y = padT + i * (barH + rowGap);
+                    const score = scores[i] * p;
+                    const barW = ((W - padL - padR) * score) / maxScore;
+
+                    // Label
+                    bctx.fillStyle = '#cbd5e1';
+                    bctx.font = '600 12px Inter, sans-serif';
+                    bctx.textAlign = 'right';
+                    bctx.direction = 'rtl';
+                    bctx.fillText(label, padL - 10, y + barH / 2 + 4);
+
+                    // Track
+                    bctx.fillStyle = 'rgba(15,23,42,0.92)';
+                    bctx.beginPath();
+                    bctx.roundRect(padL, y, W - padL - padR, barH, 6);
+                    bctx.fill();
+
+                    // Fill
+                    const grad = bctx.createLinearGradient(padL, 0, padL + barW, 0);
+                    grad.addColorStop(0, '#0ea5e9');
+                    grad.addColorStop(1, '#38bdf8');
+                    bctx.fillStyle = grad;
+                    bctx.beginPath();
+                    bctx.roundRect(padL, y, Math.max(barW, 4), barH, 6);
+                    bctx.fill();
+
+                    // Score text
+                    bctx.fillStyle = '#7dd3fc';
+                    bctx.font = '600 11.5px JetBrains Mono, monospace';
+                    bctx.textAlign = 'left';
+                    bctx.fillText(scores[i] + '%', padL + barW + 8, y + barH / 2 + 4);
+                });
+            }
+
+            function animateBar() {
+                progress += 0.04;
+                if (progress > 1) progress = 1;
+                drawBarChart(progress);
+                if (progress < 1) requestAnimationFrame(animateBar);
+            }
+            animateBar();
+            window.addEventListener('resize', () => drawBarChart(1));
+        }
+
+        // ==========================================
+        // 4. Donut Chart with Animation
+        // ==========================================
+        const donutCanvas = document.getElementById('donutChart');
+        if (donutCanvas && labels.length > 0) {
+            const dctx = donutCanvas.getContext('2d');
+            const palette = ['#38bdf8', '#0ea5e9', '#2563eb', '#7dd3fc', '#6366f1', '#06b6d4', '#3b82f6', '#0284c7'];
+            let angleProgress = 0;
+
+            function drawDonut(p) {
+                const dpr = window.devicePixelRatio || 1;
+                const rect = donutCanvas.getBoundingClientRect();
+                donutCanvas.width = rect.width * dpr;
+                donutCanvas.height = rect.height * dpr;
+                dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                const W = rect.width, H = rect.height;
+                dctx.clearRect(0, 0, W, H);
+
+                const cx = W / 2, cy = H / 2 - 12;
+                const radius = Math.min(W, H) * 0.34;
+                const inner = radius * 0.62;
+
+                const total = scores.reduce((a, b) => a + b, 0) || 1;
+                let start = -Math.PI / 2;
+
+                scores.slice(0, 8).forEach((s, i) => {
+                    const slice = (s / total) * Math.PI * 2 * p;
+                    dctx.beginPath();
+                    dctx.arc(cx, cy, radius, start, start + slice);
+                    dctx.arc(cx, cy, inner, start + slice, start, true);
+                    dctx.closePath();
+                    dctx.fillStyle = palette[i % palette.length];
+                    dctx.shadowColor = palette[i % palette.length];
+                    dctx.shadowBlur = 14;
+                    dctx.fill();
+                    dctx.shadowBlur = 0;
+                    start += slice;
+                });
+
+                // Center Text
+                dctx.fillStyle = '#fff';
+                dctx.font = '800 1.4rem Inter, sans-serif';
+                dctx.textAlign = 'center';
+                dctx.fillText(labels.length, cx, cy + 4);
+                dctx.fillStyle = '#94a3b8';
+                dctx.font = '600 0.7rem Inter, sans-serif';
+                dctx.fillText('KEYWORDS', cx, cy + 24);
+            }
+
+            function animateDonut() {
+                angleProgress += 0.04;
+                if (angleProgress > 1) angleProgress = 1;
+                drawDonut(angleProgress);
+                if (angleProgress < 1) requestAnimationFrame(animateDonut);
+            }
+            animateDonut();
+            window.addEventListener('resize', () => drawDonut(1));
+        }
+
+        // ==========================================
+        // 5. Copy & Download Utilities
+        // ==========================================
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 2200);
+        }
+
+        function copyKeyword(word) {
+            navigator.clipboard.writeText(word);
+            showToast('Copied: ' + word);
+        }
+
+        function copyAll() {
+            const text = labels.map((w, i) => `${w} (${scores[i]}%)`).join('\n');
+            navigator.clipboard.writeText(text);
+            showToast('All keywords copied!');
+        }
+
+        function downloadJSON() {
+            const data = labels.map((w, i) => ({ keyword: w, confidence: scores[i] }));
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'keywords.json';
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('JSON downloaded!');
+        }
+
+        // 3D Tilt Effect on Cards
+        document.querySelectorAll('.result-card').forEach(card => {
+            card.addEventListener('mousemove', e => {
+                const rect = card.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                const rx = ((y / rect.height) - 0.5) * -5;
+                const ry = ((x / rect.width) - 0.5) * 5;
+                card.style.transform = `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+            });
+            card.addEventListener('mouseleave', () => {
+                card.style.transform = 'perspective(900px) rotateX(0) rotateY(0)';
+            });
+        });
+    </script>
+</body>
+</html>

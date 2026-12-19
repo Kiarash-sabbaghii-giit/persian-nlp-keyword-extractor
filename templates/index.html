@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neural Keyword Engine</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #050811;
+            --card: rgba(10, 15, 26, 0.82);
+            --border: rgba(56, 189, 248, 0.18);
+            --cyan: #38bdf8;
+            --blue: #1d9bf0;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            overflow-x: hidden;
+            position: relative;
+        }
+        #particle-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .top-nav {
+            position: fixed;
+            top: 18px;
+            right: 24px;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: rgba(12, 18, 32, 0.65);
+            border: 1px solid var(--border);
+            padding: 8px 16px;
+            border-radius: 999px;
+            backdrop-filter: blur(10px);
+            font-size: 12px;
+            color: var(--muted);
+        }
+        .top-nav a {
+            color: var(--cyan);
+            text-decoration: none;
+            font-weight: 600;
+        }
+        .top-nav a.logout { color: #fca5a5; }
+
+        .main-card {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            max-width: 860px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 26px;
+            padding: 42px 46px;
+            backdrop-filter: blur(18px);
+            box-shadow:
+                0 25px 60px -15px rgba(0, 0, 0, 0.9),
+                0 0 40px rgba(14, 165, 233, 0.08),
+                inset 0 1px 0 rgba(255, 255, 255, 0.06);
+            animation: cardIn 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes cardIn {
+            from { opacity: 0; transform: translateY(26px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .badge-wrap { text-align: center; margin-bottom: 12px; }
+        .badge {
+            display: inline-block;
+            background: rgba(29, 155, 240, 0.12);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            color: var(--cyan);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            padding: 6px 18px;
+            border-radius: 999px;
+        }
+        .hero-title {
+            text-align: center;
+            font-size: clamp(1.85rem, 3.8vw, 2.7rem);
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            background: linear-gradient(180deg, #ffffff 30%, #7dd3fc 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+        .hero-sub {
+            text-align: center;
+            color: var(--muted);
+            font-size: 0.94rem;
+            line-height: 1.6;
+            max-width: 600px;
+            margin: 0 auto 26px auto;
+        }
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            max-width: 480px;
+            margin: 0 auto 28px auto;
+            text-align: center;
+        }
+        .metric .val {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: #fff;
+        }
+        .metric .lbl {
+            font-size: 0.7rem;
+            letter-spacing: 0.1em;
+            color: var(--muted);
+            text-transform: uppercase;
+            margin-top: 4px;
+        }
+
+        form { display: flex; flex-direction: column; gap: 16px; }
+        textarea {
+            width: 100%;
+            min-height: 130px;
+            background: rgba(6, 10, 20, 0.72);
+            border: 1px solid rgba(56, 189, 248, 0.22);
+            border-radius: 14px;
+            padding: 14px 16px;
+            color: #f8fafc;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.94rem;
+            line-height: 1.6;
+            resize: vertical;
+            outline: none;
+            direction: rtl;
+            transition: 0.2s;
+        }
+        textarea:focus {
+            border-color: var(--cyan);
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+        }
+
+        .grid-controls {
+            display: grid;
+            grid-template-columns: 1.3fr 0.85fr 0.85fr;
+            gap: 14px;
+            align-items: end;
+        }
+        .ctrl label {
+            display: block;
+            font-size: 0.76rem;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+        .ctrl input[type="number"] {
+            width: 100%;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(56, 189, 248, 0.2);
+            border-radius: 10px;
+            padding: 10px 12px;
+            color: #fff;
+            font-size: 0.9rem;
+            outline: none;
+        }
+        .file-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px dashed rgba(56, 189, 248, 0.4);
+            border-radius: 10px;
+            padding: 10px 12px;
+            color: var(--cyan);
+            cursor: pointer;
+            font-size: 0.86rem;
+            font-weight: 600;
+        }
+        .file-btn:hover { background: rgba(29, 155, 240, 0.12); }
+        input[type="file"] { display: none; }
+        #file-name {
+            display: block;
+            text-align: center;
+            font-size: 0.74rem;
+            color: var(--cyan);
+            margin-top: 4px;
+        }
+
+        .buttons {
+            display: flex;
+            justify-content: center;
+            gap: 14px;
+            margin-top: 6px;
+        }
+        .btn-main {
+            background: linear-gradient(135deg, #0ea5e9, #2563eb);
+            color: #fff;
+            border: none;
+            padding: 13px 38px;
+            border-radius: 999px;
+            font-size: 0.98rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 8px 26px rgba(14, 165, 233, 0.45);
+            transition: 0.25s;
+        }
+        .btn-main:hover { transform: translateY(-2px); box-shadow: 0 12px 34px rgba(29, 155, 240, 0.65); }
+
+        .btn-pause {
+            background: linear-gradient(135deg, #1d9bf0, #0ea5e9);
+            color: #fff;
+            border: none;
+            padding: 13px 34px;
+            border-radius: 999px;
+            font-size: 0.94rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 8px 26px rgba(29, 155, 240, 0.45);
+            transition: 0.25s;
+        }
+        .btn-pause:hover { transform: translateY(-2px); }
+
+        .card-footer {
+            margin-top: 26px;
+            padding-top: 18px;
+            border-top: 1px solid rgba(255, 255, 255, 0.07);
+            text-align: center;
+            font-size: 0.78rem;
+            color: var(--muted);
+            letter-spacing: 0.05em;
+        }
+        .card-footer span { margin: 0 10px; }
+        .error {
+            background: rgba(239, 68, 68, 0.14);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            color: #fca5a5;
+            padding: 10px 14px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 0.88rem;
+            margin-bottom: 12px;
+        }
+        @media (max-width: 740px) {
+            .main-card { padding: 26px 20px; }
+            .grid-controls { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="particle-canvas"></canvas>
+
+    <div class="top-nav">
+        <span>USER: {{ request.user.username }}</span>
+        <a href="{% url 'history' %}">History</a>
+        <a href="{% url 'logout' %}" class="logout">Logout</a>
+    </div>
+
+    <main class="main-card">
+        <div class="badge-wrap">
+            <span class="badge">LIVE PERFORMANCE TEST</span>
+        </div>
+
+        <h1 class="hero-title">Elevate Your Experience</h1>
+        <p class="hero-sub">
+            A professional, animated canvas background — engineered for performance,
+            smoothness, and visual depth. Upload a PDF or TXT article and extract Persian keywords with ParsBERT.
+        </p>
+
+        <div class="metrics">
+            <div class="metric"><div class="val" id="fps">60</div><div class="lbl">FPS</div></div>
+            <div class="metric"><div class="val" id="ms">0.8</div><div class="lbl">MS / FRAME</div></div>
+            <div class="metric"><div class="val">100%</div><div class="lbl">CANVAS</div></div>
+        </div>
+
+        {% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+        <form method="post" action="{% url 'extract' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <textarea name="article_text" placeholder="Paste Persian article text here..."></textarea>
+
+            <div class="grid-controls">
+                <div class="ctrl">
+                    <label>Upload File (.txt / .pdf)</label>
+                    <label class="file-btn" for="article_file">Choose File</label>
+                    <input type="file" id="article_file" name="article_file" accept=".txt,.pdf">
+                    <span id="file-name">No file selected</span>
+                </div>
+                <div class="ctrl">
+                    <label>Top N Keywords</label>
+                    <input type="number" name="top_n" value="{{ top_n_default }}" min="1" max="30">
+                </div>
+                <div class="ctrl">
+                    <label>Threshold</label>
+                    <input type="number" name="threshold" value="{{ threshold_default }}" step="0.05" min="0.05" max="0.99">
+                </div>
+            </div>
+
+            <div class="buttons">
+                <button type="submit" class="btn-main">Extract Keywords</button>
+                <button type="button" id="pause-btn" class="btn-pause">Pause Animation</button>
+            </div>
+        </form>
+
+        <div class="card-footer">
+            <span>Canvas 2D</span> •
+            <span>Particle System</span> •
+            <span>GPU Accelerated</span>
+        </div>
+    </main>
+
+    <script>
+        const canvas = document.getElementById('particle-canvas');
+        const ctx = canvas.getContext('2d');
+        let w, h, particles = [], paused = false;
+        let last = performance.now(), frames = 0, acc = 0;
+
+        function resize() {
+            w = canvas.width = window.innerWidth;
+            h = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        const count = Math.min(90, Math.floor((w * h) / 17000));
+        for (let i = 0; i < count; i++) {
+            particles.push({
+                x: Math.random() * w,
+                y: Math.random() * h,
+                vx: (Math.random() - 0.5) * 0.5,
+                vy: (Math.random() - 0.5) * 0.5,
+                r: Math.random() * 1.8 + 1,
+                a: Math.random() * 0.5 + 0.35
+            });
+        }
+
+        function loop(now) {
+            if (!paused) {
+                const dt = now - last;
+                last = now;
+                frames++; acc += dt;
+                if (acc >= 500) {
+                    document.getElementById('fps').textContent = Math.round((frames * 1000) / acc);
+                    document.getElementById('ms').textContent = (acc / frames).toFixed(1);
+                    frames = 0; acc = 0;
+                }
+
+                ctx.clearRect(0, 0, w, h);
+                for (let i = 0; i < particles.length; i++) {
+                    const p = particles[i];
+                    p.x += p.vx; p.y += p.vy;
+                    if (p.x < 0 || p.x > w) p.vx *= -1;
+                    if (p.y < 0 || p.y > h) p.vy *= -1;
+
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(125,211,252,${p.a})`;
+                    ctx.fill();
+
+                    for (let j = i + 1; j < particles.length; j++) {
+                        const q = particles[j];
+                        const dx = p.x - q.x, dy = p.y - q.y;
+                        const d = Math.sqrt(dx * dx + dy * dy);
+                        if (d < 140) {
+                            ctx.beginPath();
+                            ctx.moveTo(p.x, p.y);
+                            ctx.lineTo(q.x, q.y);
+                            ctx.strokeStyle = `rgba(56,189,248,${(1 - d / 140) * 0.35})`;
+                            ctx.lineWidth = 0.8;
+                            ctx.stroke();
+                        }
+                    }
+                }
+            } else {
+                last = now;
+            }
+            requestAnimationFrame(loop);
+        }
+        requestAnimationFrame(loop);
+
+        const pauseBtn = document.getElementById('pause-btn');
+        pauseBtn.addEventListener('click', () => {
+            paused = !paused;
+            pauseBtn.textContent = paused ? 'Resume Animation' : 'Pause Animation';
+        });
+
+        const fileInput = document.getElementById('article_file');
+        const fileName = document.getElementById('file-name');
+        fileInput.addEventListener('change', () => {
+            fileName.textContent = fileInput.files.length ? fileInput.files[0].name : 'No file selected';
+        });
+    </script>
+</body>
+</html>
